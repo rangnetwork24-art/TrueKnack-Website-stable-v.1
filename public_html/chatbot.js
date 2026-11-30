@@ -97,7 +97,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <!-- Messages will load here dynamically -->
         </div>
         <div class="chatbot-input-area">
-          <input type="text" id="chatbotInput" placeholder="Ask about courses, fees, franchise..." autocomplete="off">
+          <input type="text" id="chatbotInput" placeholder="Ask about webinar, courses, fees..." autocomplete="off">
           <button class="chatbot-send-btn" aria-label="Send message">
             <i class="fa-solid fa-paper-plane"></i>
           </button>
@@ -109,7 +109,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function triggerBotGreeting() {
     showTypingIndicator();
-    const isFranchise = window.location.pathname.includes('franchise');
+    const path = window.location.pathname;
+    const isFranchise = path.includes('franchise');
+    const isWebinar = path.includes('webinar');
     setTimeout(() => {
       removeTypingIndicator();
       if (isFranchise) {
@@ -122,10 +124,25 @@ document.addEventListener('DOMContentLoaded', () => {
             { text: "Explore Courses 🎓", reply: "courses" }
           ]
         );
+      } else if (isWebinar) {
+        const slot = getNextWebinarInfo();
+        addBotMessage(
+          `Hey there! 🎥 Looking to join our **Live Banking Career Webinar** with **Balasaheb Sopne**?\n\n` +
+          `📅 **${slot.label}**\n` +
+          `👉 [Join Webinar WhatsApp Community](https://chat.whatsapp.com/IIbW6C3HQZ13udcDf9h8oW)\n\n` +
+          `You can also ask me about courses, eligibility, fees, or placements! 🚀`,
+          [
+            { text: "Webinar Details 🎥", reply: "webinar" },
+            { text: "Explore Courses 🎓", reply: "courses" },
+            { text: "Eligibility ✅", reply: "eligibility" },
+            { text: "Contact Advisor 📞", reply: "contact" }
+          ]
+        );
       } else {
         addBotMessage(
-          "Hey there! 🌟 Welcome to **TrueKnack**! I'm Knacky, your Admission & Career Assistant. I'm super excited to help you launch a successful career in banking or explore partnership opportunities! 🚀 What are we exploring today?",
+          "Hey there! 🌟 Welcome to **TrueKnack**! I'm Knacky, your Admission & Career Assistant. I'm super excited to help you launch a successful career in banking, join our live webinar, or explore partnerships! 🚀 What are we exploring today?",
           [
+            { text: "Live Webinar 🎥", reply: "webinar" },
             { text: "Explore Courses 🎓", reply: "courses" },
             { text: "Placement Record 💼", reply: "placement" },
             { text: "Fees & Duration 💸", reply: "fees" },
@@ -164,7 +181,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Simple markdown converter (bold, links, linebreaks)
     let formattedText = escapeHTML(markdownText)
       .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-      .replace(/\[(.*?)\]\((.*?)\)/g, '<a href="$2" target="_blank" style="color: #9B1A1E; font-weight:600;">$1</a>')
+      .replace(/\[(.*?)\]\((.*?)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" style="color: #9B1A1E; font-weight:600;">$1</a>')
       .replace(/\n/g, '<br>');
 
     let htmlContent = `<div class="chat-msg-bubble">${formattedText}</div>`;
@@ -211,7 +228,24 @@ document.addEventListener('DOMContentLoaded', () => {
     setTimeout(() => {
       removeTypingIndicator();
       
-      if (query.includes('course') || query.includes('program') || query.includes('pgcr') || query === 'courses') {
+      if (query.includes('webinar') || /\blive\b/.test(query) || query.includes('balasaheb') || query.includes('sopne') || query.includes('seminar') || query.includes('community') || /\bqr\b/.test(query)) {
+        const slot = getNextWebinarInfo();
+        addBotMessage(
+          `🎥 **Build Your Banking Career — Live Webinar**\n\n` +
+          `🎙️ **Host**: **Balasaheb Sopne** (Director of Admissions, TrueKnack)\n` +
+          `🗓️ **Weekly Schedule**: Every **Tuesday, Thursday & Saturday** at **4:00 PM IST**\n` +
+          `⏰ **${slot.label}**\n\n` +
+          `Join our official WhatsApp Community to receive the session link & reminders:\n` +
+          `👉 [Join Webinar WhatsApp Community](https://chat.whatsapp.com/IIbW6C3HQZ13udcDf9h8oW)\n` +
+          `📱 [View Webinar Page & QR Code](webinar.html)`,
+          [
+            { text: "Explore Courses 🎓", reply: "courses" },
+            { text: "Eligibility Criteria ✅", reply: "eligibility" },
+            { text: "Main Menu 🏠", reply: "menu" }
+          ]
+        );
+      }
+      else if (query.includes('course') || query.includes('program') || query.includes('pgcr') || query === 'courses') {
         addBotMessage(
           "Fantastic choice! Banking is one of the most stable and rewarding careers out there. 📈 At TrueKnack, we offer job-focused placement programs designed for graduates:\n\n" +
           "1. **Smart Banker Program**: A 3-month online comprehensive certificate course in Banking & Financial Services. 🎓\n" +
@@ -463,6 +497,7 @@ document.addEventListener('DOMContentLoaded', () => {
         addBotMessage(
           "Hey! Great to see you here! 😄 How can I assist you today? Pick an option to get started:",
           [
+            { text: "Live Webinar 🎥", reply: "webinar" },
             { text: "Explore Courses 🎓", reply: "courses" },
             { text: "Placement Record 💼", reply: "placement" },
             { text: "Fees & Duration 💸", reply: "fees" },
@@ -473,14 +508,45 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       else {
         addBotMessage(
-          "Hmm, I didn't quite catch that, but don't worry! 🤔 I'm always learning. You can ask me about our courses, placements, fees, locations, eligibility, or type 'menu' to see all options!",
+          "Hmm, I didn't quite catch that, but don't worry! 🤔 I'm always learning. You can ask me about our live webinar, courses, placements, fees, locations, eligibility, or type 'menu' to see all options!",
           [
+            { text: "Live Webinar 🎥", reply: "webinar" },
             { text: "Explore Courses 🎓", reply: "courses" },
             { text: "Contact Advisor 📞", reply: "contact" }
           ]
         );
       }
     }, 800);
+  }
+
+  function getNextWebinarInfo() {
+    const WEBINAR_DAYS = [2, 4, 6];
+    const IST_OFFSET_MS = 330 * 60 * 1000;
+    const DAYS_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const nowMs = Date.now();
+    const istNow = new Date(nowMs + IST_OFFSET_MS);
+    const y = istNow.getUTCFullYear();
+    const m = istNow.getUTCMonth();
+    const d = istNow.getUTCDate();
+
+    for (let offset = 0; offset <= 7; offset++) {
+      const candidateIst = new Date(Date.UTC(y, m, d + offset, 16, 0, 0, 0));
+      const dayIdx = candidateIst.getUTCDay();
+      if (!WEBINAR_DAYS.includes(dayIdx)) continue;
+      const startMs = candidateIst.getTime() - IST_OFFSET_MS;
+      const endMs = startMs + 60 * 60 * 1000;
+      if (nowMs < endMs) {
+        if (nowMs >= startMs) {
+          return { label: 'Status: LIVE RIGHT NOW! (4:00 PM – 5:00 PM IST)' };
+        }
+        const dayLabel = offset === 0
+          ? `Today (${DAYS_LONG[dayIdx]}, ${candidateIst.getUTCDate()} ${MONTHS_SHORT[candidateIst.getUTCMonth()]})`
+          : `${DAYS_LONG[dayIdx]}, ${candidateIst.getUTCDate()} ${MONTHS_SHORT[candidateIst.getUTCMonth()]}`;
+        return { label: `Next Session: ${dayLabel} at 4:00 PM IST` };
+      }
+    }
+    return { label: 'Schedule: Every Tue, Thu & Sat at 4:00 PM IST' };
   }
 
   function scrollToBottom() {

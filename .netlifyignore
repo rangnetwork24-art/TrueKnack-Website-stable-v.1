@@ -1,0 +1,4 @@
+*
+!netlify.toml
+!public_html/
+!public_html/**

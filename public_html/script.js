@@ -419,5 +419,327 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // === LIVE WEBINAR HEADER CHIP (ALL PAGES) + IST SCHEDULE & POPUP ===
+  const navbarEl = document.querySelector('.navbar');
+  if (navbarEl && !navbarEl.querySelector('.webinar-live-chip')) {
+    const chip = document.createElement('a');
+    chip.href = 'webinar.html';
+    chip.className = 'webinar-live-chip';
+    chip.setAttribute('aria-label', 'Live Banking Career Webinar');
+    chip.innerHTML = '<span class="live-chip-dot" aria-hidden="true"></span><span>LIVE WEBINAR</span>';
+    const anchorTarget = navbarEl.querySelector('.nav-cta') || navbarEl.querySelector('.hamburger');
+    if (anchorTarget) navbarEl.insertBefore(chip, anchorTarget);
+    else navbarEl.appendChild(chip);
+  }
+
+  const webinarModal = document.getElementById('webinarModal');
+  const webinarPageSection = document.getElementById('webinarPageSection');
+
+  if (webinarModal || webinarPageSection) {
+    const WEBINAR_DAYS = [2, 4, 6]; // Tuesday, Thursday, Saturday
+    const WEBINAR_HOUR_IST = 16; // 4:00 PM IST
+    const WEBINAR_DURATION_MS = 60 * 60 * 1000; // 60-minute live window
+    const IST_OFFSET_MS = 330 * 60 * 1000; // UTC+05:30
+    const INITIAL_DELAY_MS = 4000;
+    const RESHOW_DELAY_MS = 90000; // Re-show 90s after normal close
+    const CTA_COOLDOWN_MS = 10 * 60 * 1000; // 10 min cooldown after clicking Join
+    const WEBINAR_COMMUNITY_URL = 'https://chat.whatsapp.com/IIbW6C3HQZ13udcDf9h8oW';
+    const OPT_OUT_KEY = 'tk_webinar_opted_out';
+    const CREATIVE_IDX_KEY = 'tk_webinar_creative_idx';
+    const WEBINAR_CREATIVES = [
+      {
+        src: 'images/webinar-popup.webp',
+        width: 800,
+        height: 1015,
+        bg: '#ffffff',
+        alt: 'Build Your Banking Career Live Webinar with Balasaheb Sopne, Director of Admissions at TrueKnack'
+      },
+      {
+        src: 'images/webinar-popup-2.webp',
+        width: 800,
+        height: 800,
+        bg: '#0b0708',
+        alt: 'Want a Successful Banking Career? Live Banking Career Webinar with TrueKnack'
+      },
+      {
+        src: 'images/webinar-popup-3.webp',
+        width: 784,
+        height: 1024,
+        bg: '#0c0b3d',
+        alt: 'Build a Successful Banking Career Live Webinar with Balasaheb Sopne'
+      },
+      {
+        src: 'images/webinar-popup-4.webp',
+        width: 731,
+        height: 1024,
+        bg: '#f7f7f7',
+        alt: 'Banking Career Webinar - Your Roadmap with Balasaheb Sopne, TrueKnack'
+      },
+      {
+        src: 'images/webinar-popup-5.webp',
+        width: 725,
+        height: 1024,
+        bg: '#0c0405',
+        alt: 'Banking Career Live Webinar - Your Roadmap to a Rewarding Career in Banking with TrueKnack'
+      }
+    ];
+
+    const DAYS_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+    const getStorage = (key) => {
+      try { return localStorage.getItem(key); } catch { return null; }
+    };
+    const setStorage = (key, val) => {
+      try { localStorage.setItem(key, val); } catch {}
+    };
+    const pad2 = (n) => String(Math.max(0, n)).padStart(2, '0');
+
+    const getNextWebinarSlot = (nowMs) => {
+      const istNow = new Date(nowMs + IST_OFFSET_MS);
+      const y = istNow.getUTCFullYear();
+      const m = istNow.getUTCMonth();
+      const d = istNow.getUTCDate();
+
+      for (let offset = 0; offset <= 7; offset++) {
+        const candidateIst = new Date(Date.UTC(y, m, d + offset, WEBINAR_HOUR_IST, 0, 0, 0));
+        const dayIndex = candidateIst.getUTCDay();
+        if (!WEBINAR_DAYS.includes(dayIndex)) continue;
+
+        const startMs = candidateIst.getTime() - IST_OFFSET_MS;
+        const endMs = startMs + WEBINAR_DURATION_MS;
+        if (nowMs < endMs) {
+          return {
+            startMs,
+            dayIndex,
+            isLive: nowMs >= startMs,
+            isToday: offset === 0,
+            dayName: DAYS_LONG[dayIndex],
+            dateNum: candidateIst.getUTCDate(),
+            monthName: MONTHS_SHORT[candidateIst.getUTCMonth()]
+          };
+        }
+      }
+      return null;
+    };
+
+    const getElementsByPrefix = (prefix) => ({
+      statusPill: document.getElementById(`${prefix}StatusPill`),
+      statusText: document.getElementById(`${prefix}StatusText`),
+      scheduleLabel: document.getElementById(`${prefix}ScheduleLabel`),
+      dateText: document.getElementById(`${prefix}DateText`),
+      countdownEl: document.getElementById(`${prefix}Countdown`),
+      liveBannerEl: document.getElementById(`${prefix}LiveBanner`),
+      daysEl: document.getElementById(`${prefix}Days`),
+      hoursEl: document.getElementById(`${prefix}Hours`),
+      minsEl: document.getElementById(`${prefix}Minutes`),
+      secsEl: document.getElementById(`${prefix}Seconds`),
+      joinBtn: document.getElementById(`${prefix}JoinBtn`),
+      joinText: document.getElementById(`${prefix}JoinText`),
+      posterLink: document.getElementById(`${prefix}PosterLink`)
+    });
+
+    const renderTarget = (els, slot, nowMs) => {
+      if (!els.dateText) return;
+      const displayDate = slot.isToday
+        ? `Today (${slot.dayName}, ${slot.dateNum} ${slot.monthName}) • 4:00 PM IST`
+        : `${slot.dayName}, ${slot.dateNum} ${slot.monthName} • 4:00 PM IST`;
+
+      els.dateText.textContent = displayDate;
+
+      if (els.joinBtn) els.joinBtn.href = WEBINAR_COMMUNITY_URL;
+      if (els.posterLink) els.posterLink.href = WEBINAR_COMMUNITY_URL;
+
+      if (slot.isLive) {
+        if (els.statusPill) els.statusPill.classList.add('is-live');
+        if (els.statusText) els.statusText.textContent = 'LIVE NOW • JOIN SESSION';
+        if (els.scheduleLabel) els.scheduleLabel.textContent = 'Current Live Webinar';
+        if (els.countdownEl) els.countdownEl.hidden = true;
+        if (els.liveBannerEl) els.liveBannerEl.hidden = false;
+        if (els.joinText) els.joinText.textContent = 'JOIN LIVE COMMUNITY NOW';
+      } else {
+        if (els.statusPill) els.statusPill.classList.remove('is-live');
+        if (els.statusText) els.statusText.textContent = 'LIVE WEBINAR • TUE | THU | SAT';
+        if (els.scheduleLabel) els.scheduleLabel.textContent = slot.isToday ? "Today's Webinar Starts In" : 'Next Webinar Date & Time';
+        if (els.countdownEl) els.countdownEl.hidden = false;
+        if (els.liveBannerEl) els.liveBannerEl.hidden = true;
+        if (els.joinText) els.joinText.textContent = 'JOIN WEBINAR COMMUNITY';
+
+        const totalSec = Math.max(0, Math.floor((slot.startMs - nowMs) / 1000));
+        if (els.daysEl) els.daysEl.textContent = pad2(Math.floor(totalSec / 86400));
+        if (els.hoursEl) els.hoursEl.textContent = pad2(Math.floor((totalSec % 86400) / 3600));
+        if (els.minsEl) els.minsEl.textContent = pad2(Math.floor((totalSec % 3600) / 60));
+        if (els.secsEl) els.secsEl.textContent = pad2(totalSec % 60);
+      }
+    };
+
+    const bindQrToggle = (toggleId, boxId) => {
+      const toggleBtn = document.getElementById(toggleId);
+      const boxEl = document.getElementById(boxId);
+      if (!toggleBtn || !boxEl) return;
+      toggleBtn.addEventListener('click', () => {
+        const willOpen = boxEl.hidden;
+        boxEl.hidden = !willOpen;
+        toggleBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      });
+    };
+
+    // Dedicated webinar.html live countdown + day highlight + rotating creative carousel
+    if (webinarPageSection) {
+      bindQrToggle('webinarPageQrToggle', 'webinarPageQrBox');
+      const pageEls = getElementsByPrefix('webinarPage');
+      const dayCards = document.querySelectorAll('.webinar-day-card[data-webinar-day]');
+      const updatePage = () => {
+        const nowMs = Date.now();
+        const slot = getNextWebinarSlot(nowMs);
+        if (!slot) return;
+        renderTarget(pageEls, slot, nowMs);
+        dayCards.forEach(card => {
+          const isNext = parseInt(card.getAttribute('data-webinar-day'), 10) === slot.dayIndex;
+          card.classList.toggle('is-next', isNext);
+        });
+      };
+      updatePage();
+      setInterval(updatePage, 1000);
+
+      const stageEl = document.getElementById('webinarCarouselStage');
+      const dotsWrap = document.getElementById('webinarCarouselDots');
+      if (stageEl) {
+        const slides = stageEl.querySelectorAll('.webinar-slide');
+        const carouselBlurImg = document.getElementById('webinarCarouselBlur');
+        const dots = dotsWrap ? dotsWrap.querySelectorAll('.webinar-carousel-dot') : [];
+        let activeSlide = 0;
+        let rotateTimer = null;
+
+        const showSlide = (idx) => {
+          activeSlide = ((idx % slides.length) + slides.length) % slides.length;
+          slides.forEach((img, i) => img.classList.toggle('active', i === activeSlide));
+          dots.forEach((dot, i) => {
+            const isCurrent = i === activeSlide;
+            dot.classList.toggle('active', isCurrent);
+            dot.setAttribute('aria-selected', isCurrent ? 'true' : 'false');
+          });
+          const activeImg = slides[activeSlide];
+          const bg = activeImg.getAttribute('data-bg') || '#ffffff';
+          const src = activeImg.getAttribute('src') || 'images/webinar-popup.webp';
+          stageEl.style.backgroundColor = bg;
+          if (carouselBlurImg) carouselBlurImg.src = src;
+        };
+
+        const startRotation = () => {
+          clearInterval(rotateTimer);
+          rotateTimer = setInterval(() => showSlide(activeSlide + 1), 4000);
+        };
+
+        dots.forEach((dot, i) => {
+          dot.addEventListener('click', () => {
+            showSlide(i);
+            startRotation();
+          });
+        });
+
+        stageEl.addEventListener('mouseenter', () => clearInterval(rotateTimer));
+        stageEl.addEventListener('mouseleave', startRotation);
+
+        showSlide(0);
+        startRotation();
+      }
+    }
+
+    // Popup modal (index.html) - rotates creative on every refresh and re-open
+    if (webinarModal) {
+      const modalEls = getElementsByPrefix('webinar');
+      const backdropEl = document.getElementById('webinarBackdrop');
+      const closeBtn = document.getElementById('webinarCloseBtn');
+      const optOutCheckbox = document.getElementById('webinarOptOut');
+      const posterImg = modalEls.posterLink ? modalEls.posterLink.querySelector('.webinar-poster-main') : null;
+      const posterBlurImg = document.getElementById('webinarPosterBlur');
+
+      bindQrToggle('webinarQrToggle', 'webinarQrBox');
+
+      let countdownTimer = null;
+      let reopenTimer = null;
+
+      const applyNextPopupCreative = () => {
+        if (!posterImg || WEBINAR_CREATIVES.length === 0) return;
+        const prevRaw = parseInt(getStorage(CREATIVE_IDX_KEY) || '-1', 10);
+        const nextIdx = Number.isNaN(prevRaw) ? 0 : (prevRaw + 1) % WEBINAR_CREATIVES.length;
+        setStorage(CREATIVE_IDX_KEY, String(nextIdx));
+
+        const creative = WEBINAR_CREATIVES[nextIdx];
+        posterImg.src = creative.src;
+        posterImg.alt = creative.alt;
+        posterImg.width = creative.width;
+        posterImg.height = creative.height;
+        if (posterBlurImg) posterBlurImg.src = creative.src;
+        if (modalEls.posterLink) modalEls.posterLink.style.backgroundColor = creative.bg;
+      };
+
+      const renderModal = () => {
+        const nowMs = Date.now();
+        const slot = getNextWebinarSlot(nowMs);
+        if (slot) renderTarget(modalEls, slot, nowMs);
+      };
+
+      const scheduleOpen = (delayMs) => {
+        clearTimeout(reopenTimer);
+        if (getStorage(OPT_OUT_KEY) === '1') return;
+
+        reopenTimer = setTimeout(() => {
+          if (getStorage(OPT_OUT_KEY) === '1') return;
+          const videoModalEl = document.getElementById('videoModal');
+          if (videoModalEl && videoModalEl.classList.contains('active')) {
+            scheduleOpen(5000);
+            return;
+          }
+          openWebinarModal();
+        }, Math.max(0, delayMs));
+      };
+
+      const openWebinarModal = () => {
+        if (getStorage(OPT_OUT_KEY) === '1' || webinarModal.classList.contains('active')) return;
+        applyNextPopupCreative();
+        renderModal();
+        clearInterval(countdownTimer);
+        countdownTimer = setInterval(renderModal, 1000);
+
+        webinarModal.classList.add('active');
+        webinarModal.setAttribute('aria-hidden', 'false');
+        document.body.style.overflow = 'hidden';
+        closeBtn.focus({ preventScroll: true });
+      };
+
+      const closeWebinarModal = (cooldownMs = RESHOW_DELAY_MS) => {
+        webinarModal.classList.remove('active');
+        webinarModal.setAttribute('aria-hidden', 'true');
+        document.body.style.overflow = '';
+        clearInterval(countdownTimer);
+        countdownTimer = null;
+
+        if (optOutCheckbox && optOutCheckbox.checked) {
+          setStorage(OPT_OUT_KEY, '1');
+          clearTimeout(reopenTimer);
+        } else {
+          scheduleOpen(cooldownMs);
+        }
+      };
+
+      closeBtn.addEventListener('click', () => closeWebinarModal(RESHOW_DELAY_MS));
+      backdropEl.addEventListener('click', () => closeWebinarModal(RESHOW_DELAY_MS));
+      if (modalEls.joinBtn) modalEls.joinBtn.addEventListener('click', () => closeWebinarModal(CTA_COOLDOWN_MS));
+      if (modalEls.posterLink) modalEls.posterLink.addEventListener('click', () => closeWebinarModal(CTA_COOLDOWN_MS));
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && webinarModal.classList.contains('active')) {
+          closeWebinarModal(RESHOW_DELAY_MS);
+        }
+      });
+
+      if (getStorage(OPT_OUT_KEY) !== '1') {
+        scheduleOpen(INITIAL_DELAY_MS);
+      }
+    }
+  }
+
 });
 
