@@ -91,18 +91,18 @@ document.addEventListener('DOMContentLoaded', () => {
   revealElements.forEach(el => revealObserver.observe(el));
 
   // === STATS COUNTER ANIMATION ===
-  // Show final values by default (progressive enhancement)
+  // Preserve hardcoded SSR/DOM values (e.g. "6,000+") until a real user scrolls
   const stats = document.querySelectorAll('.stat-number');
   const statsSection = document.querySelector('#stats');
   let countStarted = false;
+  let userScrolled = false;
 
-  // Set final values immediately so "0" never shows
-  stats.forEach(stat => {
-    const target = +stat.getAttribute('data-target');
-    const suffix = stat.getAttribute('data-suffix') || '';
-    const decimals = +stat.getAttribute('data-decimals') || 0;
-    stat.innerText = target.toFixed(decimals) + suffix;
-  });
+  const formatStat = (val, decimals, suffix) => {
+    const numStr = decimals > 0
+      ? val.toFixed(decimals)
+      : Math.round(val).toLocaleString('en-US');
+    return numStr + suffix;
+  };
 
   const startCount = () => {
     stats.forEach(stat => {
@@ -114,32 +114,46 @@ document.addEventListener('DOMContentLoaded', () => {
       const steps = 60;
       const increment = target / steps;
       const stepTime = duration / steps;
-      
+
       const updateCount = () => {
         count += increment;
         if (count < target) {
-          stat.innerText = count.toFixed(decimals) + suffix;
+          stat.innerText = formatStat(count, decimals, suffix);
           setTimeout(updateCount, stepTime);
         } else {
-          stat.innerText = target.toFixed(decimals) + suffix;
+          stat.innerText = formatStat(target, decimals, suffix);
         }
       };
-      // Reset to 0 then animate
-      stat.innerText = (0).toFixed(decimals) + suffix;
+      stat.innerText = formatStat(0, decimals, suffix);
       updateCount();
     });
   };
 
   if (statsSection) {
+    const triggerIfReady = () => {
+      if (countStarted || !userScrolled) return;
+      const rect = statsSection.getBoundingClientRect();
+      if (rect.top < window.innerHeight * 0.9 && rect.bottom > 0) {
+        countStarted = true;
+        startCount();
+        statsObserver.disconnect();
+      }
+    };
+
     const statsObserver = new IntersectionObserver((entries) => {
       entries.forEach(entry => {
-        if (entry.isIntersecting && !countStarted) {
-          startCount();
+        if (entry.isIntersecting && userScrolled && !countStarted) {
           countStarted = true;
-          statsObserver.unobserve(entry.target);
+          startCount();
+          statsObserver.disconnect();
         }
       });
     }, { threshold: 0.4 });
+
+    window.addEventListener('scroll', () => {
+      userScrolled = true;
+      triggerIfReady();
+    }, { once: true, passive: true });
 
     statsObserver.observe(statsSection);
   }
@@ -559,7 +573,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (els.joinText) els.joinText.textContent = 'JOIN LIVE COMMUNITY NOW';
       } else {
         if (els.statusPill) els.statusPill.classList.remove('is-live');
-        if (els.statusText) els.statusText.textContent = 'LIVE WEBINAR • TUE | THU | SAT';
+        if (els.statusText) els.statusText.textContent = 'LIVE WEBINAR • LIMITED SEATS';
         if (els.scheduleLabel) els.scheduleLabel.textContent = slot.isToday ? "Today's Webinar Starts In" : 'Next Webinar Date & Time';
         if (els.countdownEl) els.countdownEl.hidden = false;
         if (els.liveBannerEl) els.liveBannerEl.hidden = true;

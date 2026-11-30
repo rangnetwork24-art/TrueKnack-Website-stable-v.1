@@ -233,7 +233,6 @@ document.addEventListener('DOMContentLoaded', () => {
         addBotMessage(
           `🎥 **Build Your Banking Career — Live Webinar**\n\n` +
           `🎙️ **Host**: **Balasaheb Sopne** (Director of Admissions, TrueKnack)\n` +
-          `🗓️ **Weekly Schedule**: Every **Tuesday, Thursday & Saturday** at **4:00 PM IST**\n` +
           `⏰ **${slot.label}**\n\n` +
           `Join our official WhatsApp Community to receive the session link & reminders:\n` +
           `👉 [Join Webinar WhatsApp Community](https://chat.whatsapp.com/IIbW6C3HQZ13udcDf9h8oW)\n` +
@@ -546,7 +545,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return { label: `Next Session: ${dayLabel} at 4:00 PM IST` };
       }
     }
-    return { label: 'Schedule: Every Tue, Thu & Sat at 4:00 PM IST' };
+    return { label: 'Upcoming Session: 4:00 PM IST' };
   }
 
   function scrollToBottom() {
